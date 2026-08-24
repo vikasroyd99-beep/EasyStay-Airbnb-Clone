@@ -1,0 +1,18 @@
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+}
+
+nav {
+  background: black;
+  color: white;
+  padding: 15px;
+}
+
+h1 {
+  text-align: center;
+}
+
+div {
+  padding: 10px;
+}
