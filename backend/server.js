@@ -1,49 +1,65 @@
-const mongoose = require("mongoose");
+require("dotenv").config();
 
-const bookingSchema = new mongoose.Schema(
-  {
-    userEmail: {
-      type: String,
-      required: true,
-    },
+const express = require("express");
+const cors = require("cors");
 
-    roomId: {
-      type: String,
-      required: true,
-    },
+const connectDB = require("./config/db");
 
-    roomTitle: {
-      type: String,
-      required: true,
-    },
+// Routes
+const listingRoutes = require("./routes/listingRoutes");
 
-    location: {
-      type: String,
-      required: true,
-    },
+// If these files exist in your project, keep these imports.
+// If your filenames are different, tell me and I will adjust them.
+const authRoutes = require("./routes/authRoutes");
+const bookingRoutes = require("./routes/bookingRoutes");
 
-    price: {
-      type: Number,
-      required: true,
-    },
+const app = express();
 
-    image: {
-      type: String,
-    },
+// Connect MongoDB
+connectDB();
 
-    bookingDate: {
-      type: Date,
-      default: Date.now,
-    },
-
-    status: {
-      type: String,
-      default: "Confirmed",
-    },
-  },
-  {
-    timestamps: true,
-  }
+// Middleware
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || "*",
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    credentials: true,
+  })
 );
 
-module.exports = mongoose.model("Booking", bookingSchema);
+app.use(express.json());
+
+// Test route
+app.get("/", (req, res) => {
+  res.json({
+    message: "EasyStay Backend Running Successfully",
+  });
+});
+
+// API Routes
+app.use("/api/listings", listingRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/bookings", bookingRoutes);
+
+// 404 route
+app.use((req, res) => {
+  res.status(404).json({
+    message: "Route not found",
+  });
+});
+
+// Error handler
+app.use((err, req, res, next) => {
+  console.error("Server Error:", err);
+
+  res.status(500).json({
+    message: "Internal Server Error",
+  });
+});
+
+// Render provides PORT through environment variables
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`EasyStay Backend Running on Port ${PORT}`);
+});
