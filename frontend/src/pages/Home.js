@@ -13,8 +13,7 @@ function Home() {
     "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800";
 
   useEffect(() => {
-    axios
-      .get("http://localhost:5000/api/listings")
+    axios.get("https://easystay-airbnb-clone-1.onrender.com/api/listings")
       .then((response) => {
         setListings(response.data);
       })
