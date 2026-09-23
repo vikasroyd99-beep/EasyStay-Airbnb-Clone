@@ -5,6 +5,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Home from "./pages/Home";
 import Listings from "./pages/Listings";
+import MyBookings from "./pages/MyBookings";
 import Wishlist from "./pages/Wishlist";
 import Contact from "./pages/Contact";
 import RoomDetails from "./pages/RoomDetails";
@@ -20,7 +21,10 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Login />} />
+        <Route
+  path="/my-bookings"
+  element={<MyBookings />}
+/><Route path="/" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/home" element={<Home />} />
         <Route path="/listings" element={<Listings />} />

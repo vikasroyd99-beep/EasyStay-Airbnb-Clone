@@ -1,0 +1,271 @@
+* {
+  box-sizing: border-box;
+}
+
+.login-container {
+  min-height: 100vh;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  padding: 30px;
+
+  font-family: "Poppins", sans-serif;
+
+  background-image:
+    linear-gradient(
+      rgba(0, 0, 0, 0.35),
+      rgba(0, 0, 0, 0.45)
+    ),
+    url("https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=1600");
+
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+
+/* Login Card */
+
+.login-card {
+  width: 400px;
+
+  padding: 40px;
+
+  text-align: center;
+
+  color: white;
+
+  background: rgba(255, 255, 255, 0.16);
+
+  backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
+
+  border: 1px solid rgba(255, 255, 255, 0.3);
+
+  border-radius: 25px;
+
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+
+/* Logo */
+
+.login-logo {
+  font-size: 50px;
+
+  margin-bottom: 5px;
+}
+
+
+/* EasyStay */
+
+.login-card h1 {
+  margin: 0;
+
+  font-size: 36px;
+
+  font-weight: 700;
+
+  letter-spacing: 1px;
+}
+
+
+/* Subtitle */
+
+.login-subtitle {
+  margin-top: 5px;
+
+  margin-bottom: 30px;
+
+  font-size: 15px;
+
+  opacity: 0.9;
+}
+
+
+/* Welcome */
+
+.login-card h2 {
+  margin-bottom: 5px;
+
+  font-size: 25px;
+}
+
+
+/* Description */
+
+.login-description {
+  margin-top: 5px;
+
+  margin-bottom: 25px;
+
+  font-size: 14px;
+
+  opacity: 0.9;
+}
+
+
+/* Input */
+
+.input-group {
+  position: relative;
+
+  width: 100%;
+
+  margin-bottom: 18px;
+}
+
+
+.input-group input {
+  width: 100%;
+
+  padding: 15px 15px 15px 48px;
+
+  border: none;
+
+  border-radius: 12px;
+
+  outline: none;
+
+  font-size: 15px;
+
+  font-family: "Poppins", sans-serif;
+
+  background: rgba(255, 255, 255, 0.95);
+
+  color: #333;
+}
+
+
+.input-group input::placeholder {
+  color: #777;
+}
+
+
+/* Input Icon */
+
+.input-icon {
+  position: absolute;
+
+  left: 15px;
+
+  top: 50%;
+
+  transform: translateY(-50%);
+
+  font-size: 18px;
+
+  z-index: 2;
+}
+
+
+/* Login Button */
+
+.login-btn {
+  width: 100%;
+
+  padding: 14px;
+
+  margin-top: 5px;
+
+  border: none;
+
+  border-radius: 12px;
+
+  background: linear-gradient(
+    135deg,
+    #ff385c,
+    #e61e4d
+  );
+
+  color: white;
+
+  font-size: 17px;
+
+  font-weight: 600;
+
+  font-family: "Poppins", sans-serif;
+
+  cursor: pointer;
+
+  transition: 0.3s;
+}
+
+
+.login-btn:hover {
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 8px 20px rgba(230, 30, 77, 0.4);
+}
+
+
+/* Register */
+
+.register-text {
+  margin-top: 25px;
+
+  font-size: 14px;
+}
+
+
+.register-text a {
+  color: white;
+
+  font-weight: 700;
+
+  text-decoration: underline;
+}
+
+
+.register-text a:hover {
+  color: #ff385c;
+}
+
+
+/* Back Home */
+
+.back-home {
+  display: inline-block;
+
+  margin-top: 15px;
+
+  color: white;
+
+  text-decoration: none;
+
+  font-size: 14px;
+
+  transition: 0.3s;
+}
+
+
+.back-home:hover {
+  color: #ff385c;
+
+  transform: translateY(-2px);
+}
+
+
+/* Mobile */
+
+@media (max-width: 500px) {
+
+  .login-container {
+    padding: 20px;
+  }
+
+  .login-card {
+    width: 100%;
+
+    padding: 30px 20px;
+  }
+
+  .login-card h1 {
+    font-size: 30px;
+  }
+
+}

@@ -26,25 +26,48 @@ function Navbar() {
       <div style={{ display: "flex", gap: "20px", alignItems: "center" }}>
         <Link
           to="/home"
-          style={{ color: "white", textDecoration: "none", fontWeight: "bold" }}
+          style={{
+            color: "white",
+            textDecoration: "none",
+            fontWeight: "bold",
+          }}
         >
           Home
         </Link>
 
         <Link
           to="/wishlist"
-          style={{ color: "white", textDecoration: "none", fontWeight: "bold" }}
+          style={{
+            color: "white",
+            textDecoration: "none",
+            fontWeight: "bold",
+          }}
         >
           ❤️ Wishlist
         </Link>
 
+        {/* My Bookings */}
+        <Link
+          to="/my-bookings"
+          style={{
+            color: "white",
+            textDecoration: "none",
+            fontWeight: "bold",
+          }}
+        >
+          📋 My Bookings
+        </Link>
+
         <Link
           to="/contact"
-          style={{ color: "white", textDecoration: "none", fontWeight: "bold" }}
+          style={{
+            color: "white",
+            textDecoration: "none",
+            fontWeight: "bold",
+          }}
         >
           Contact
         </Link>
-        
 
         <button
           onClick={handleLogout}

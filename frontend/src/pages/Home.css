@@ -1,0 +1,27 @@
+
+.room-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  cursor: pointer;
+}
+
+.room-card:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.35);
+}
+
+.room-card img {
+  transition: transform 0.4s ease;
+}
+
+.room-card:hover img {
+  transform: scale(1.05);
+}
+
+.view-details-btn {
+  transition: all 0.3s ease;
+}
+
+.view-details-btn:hover {
+  transform: scale(1.03);
+  background-color: #e61e4d !important;
+}

@@ -1,0 +1,355 @@
+* {
+  box-sizing: border-box;
+}
+
+.payment-page {
+  min-height: 100vh;
+  padding: 40px 20px;
+
+  font-family: "Poppins", Arial, sans-serif;
+
+  background:
+    linear-gradient(
+      rgba(0, 0, 0, 0.35),
+      rgba(0, 0, 0, 0.45)
+    ),
+    url("https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=1600");
+
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+.payment-container {
+  max-width: 1050px;
+  margin: auto;
+
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+
+  gap: 25px;
+}
+
+
+/* LEFT */
+
+.payment-left {
+  background: white;
+
+  padding: 35px;
+
+  border-radius: 20px;
+
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
+}
+
+.payment-header h1 {
+  margin: 0;
+
+  color: #ff385c;
+
+  font-size: 32px;
+}
+
+.payment-header p {
+  margin-top: 3px;
+
+  color: #777;
+}
+
+.payment-left h2 {
+  margin-top: 30px;
+
+  color: #222;
+}
+
+
+/* METHODS */
+
+.payment-methods {
+  display: grid;
+
+  grid-template-columns:
+    repeat(4, 1fr);
+
+  gap: 10px;
+
+  margin: 20px 0;
+}
+
+.method {
+  padding: 15px 8px;
+
+  border: 1px solid #ddd;
+
+  background: white;
+
+  border-radius: 10px;
+
+  cursor: pointer;
+
+  font-size: 22px;
+
+  transition: 0.25s;
+}
+
+.method span {
+  display: block;
+
+  margin-top: 6px;
+
+  font-size: 12px;
+}
+
+.method:hover {
+  border-color: #ff385c;
+
+  transform: translateY(-2px);
+}
+
+.method.active {
+  background: #fff1f3;
+
+  border: 2px solid #ff385c;
+
+  color: #ff385c;
+}
+
+
+/* FORM */
+
+.payment-form {
+  margin-top: 20px;
+}
+
+.payment-form h3 {
+  margin-bottom: 20px;
+
+  color: #333;
+}
+
+.payment-form label {
+  display: block;
+
+  margin-top: 15px;
+  margin-bottom: 7px;
+
+  font-size: 14px;
+
+  font-weight: 600;
+
+  color: #444;
+}
+
+.payment-form input,
+.payment-form select {
+  width: 100%;
+
+  padding: 13px;
+
+  border: 1px solid #ddd;
+
+  border-radius: 9px;
+
+  outline: none;
+
+  font-size: 15px;
+
+  background: white;
+}
+
+.payment-form input:focus,
+.payment-form select:focus {
+  border-color: #ff385c;
+
+  box-shadow:
+    0 0 0 3px rgba(255, 56, 92, 0.1);
+}
+
+.card-row {
+  display: grid;
+
+  grid-template-columns: 1fr 1fr;
+
+  gap: 15px;
+}
+
+.helper-text {
+  color: #777;
+
+  font-size: 12px;
+
+  margin-top: 8px;
+}
+
+
+/* PAY */
+
+.pay-button {
+  width: 100%;
+
+  margin-top: 25px;
+
+  padding: 15px;
+
+  border: none;
+
+  border-radius: 10px;
+
+  background:
+    linear-gradient(
+      135deg,
+      #ff385c,
+      #e61e4d
+    );
+
+  color: white;
+
+  font-size: 17px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition: 0.3s;
+}
+
+.pay-button:hover {
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 8px 20px rgba(230, 30, 77, 0.35);
+}
+
+.secure-message {
+  text-align: center;
+
+  margin-top: 20px;
+
+  color: #777;
+
+  font-size: 13px;
+}
+
+
+/* RIGHT */
+
+.payment-right {
+  background: white;
+
+  padding: 30px;
+
+  border-radius: 20px;
+
+  height: fit-content;
+
+  box-shadow:
+    0 10px 35px rgba(0, 0, 0, 0.25);
+}
+
+.payment-right h2 {
+  margin-top: 0;
+
+  color: #222;
+}
+
+.summary-room {
+  display: flex;
+
+  gap: 15px;
+
+  margin: 20px 0;
+}
+
+.summary-room img {
+  width: 110px;
+
+  height: 90px;
+
+  object-fit: cover;
+
+  border-radius: 10px;
+}
+
+.summary-room h3 {
+  margin: 0 0 5px;
+}
+
+.summary-room p {
+  margin: 4px 0;
+
+  font-size: 13px;
+
+  color: #666;
+}
+
+
+/* PRICE */
+
+.price-row,
+.total-row {
+  display: flex;
+
+  justify-content: space-between;
+
+  margin: 15px 0;
+}
+
+.price-row {
+  color: #555;
+}
+
+.total-row {
+  font-size: 20px;
+}
+
+.total-row strong {
+  color: #ff385c;
+}
+
+.booking-info {
+  margin-top: 25px;
+
+  padding: 15px;
+
+  background: #f8f8f8;
+
+  border-radius: 10px;
+}
+
+.booking-info p {
+  font-size: 14px;
+}
+
+
+/* MOBILE */
+
+@media (max-width: 800px) {
+
+  .payment-container {
+    grid-template-columns: 1fr;
+  }
+
+  .payment-methods {
+    grid-template-columns:
+      repeat(2, 1fr);
+  }
+
+}
+
+@media (max-width: 500px) {
+
+  .payment-page {
+    padding: 20px 10px;
+  }
+
+  .payment-left,
+  .payment-right {
+    padding: 22px;
+  }
+
+  .card-row {
+    grid-template-columns: 1fr;
+  }
+
+}
