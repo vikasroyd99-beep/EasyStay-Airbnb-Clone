@@ -2,6 +2,12 @@
 
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 
+## Live Demo
+
+Frontend: https://easystay-airbnb-clone-1.onrender.com
+
+Backend: https://YOUR-BACKEND-RENDER-LINK.onrender.com
+
 ## Available Scripts
 
 In the project directory, you can run:
