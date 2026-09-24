@@ -11,7 +11,6 @@ const listingRoutes = require("./routes/listingRoutes");
 // If these files exist in your project, keep these imports.
 // If your filenames are different, tell me and I will adjust them.
 const authRoutes = require("./routes/authRoutes");
-const bookingRoutes = require("./routes/bookingRoutes");
 
 const app = express();
 
@@ -39,7 +38,7 @@ app.get("/", (req, res) => {
 // API Routes
 app.use("/api/listings", listingRoutes);
 app.use("/api/auth", authRoutes);
-app.use("/api/bookings", bookingRoutes);
+
 
 // 404 route
 app.use((req, res) => {

@@ -97,6 +97,8 @@ function Payment() {
       }
     }
 
+    // Cash on Arrival needs no validation
+
     const paymentDetails = {
       ...booking,
       paymentMethod,
@@ -107,10 +109,80 @@ function Payment() {
       paymentDate: new Date().toISOString(),
     };
 
-    // Save payment information
+    // Save booking after successful payment
+    const savedBookings =
+      JSON.parse(localStorage.getItem("bookings")) || [];
+
+    const completedBooking = {
+      ...booking,
+
+      paymentMethod,
+      paymentStatus: "Successful",
+      paymentDate: new Date().toISOString(),
+
+      totalAmount,
+      nights,
+      pricePerNight,
+
+      status: "Confirmed",
+
+      bookingDate: new Date().toISOString(),
+    };
+
+    savedBookings.push(completedBooking);
+
+    localStorage.setItem(
+      "bookings",
+      JSON.stringify(savedBookings)
+    );
+
+    // Save latest payment
     localStorage.setItem(
       "lastPayment",
       JSON.stringify(paymentDetails)
+    );
+
+    // Save payment for Admin Dashboard
+    const savedPayments =
+      JSON.parse(localStorage.getItem("payments")) || [];
+
+    const newPayment = {
+      userEmail:
+        booking.email ||
+        booking.userEmail ||
+        "Customer",
+
+      customerName:
+        booking.fullName ||
+        booking.name ||
+        "Customer",
+
+      paymentId:
+        "PAY-" + Date.now(),
+
+      method:
+        paymentMethod === "upi"
+          ? "UPI"
+          : paymentMethod === "card"
+          ? "Card"
+          : paymentMethod === "netbanking"
+          ? "Net Banking"
+          : paymentMethod === "cash"
+          ? "Cash on Arrival"
+          : paymentMethod,
+
+      amount: totalAmount,
+
+      status: "Successful",
+
+      paymentDate: new Date().toISOString(),
+    };
+
+    savedPayments.push(newPayment);
+
+    localStorage.setItem(
+      "payments",
+      JSON.stringify(savedPayments)
     );
 
     // Navigate to success page
@@ -257,6 +329,20 @@ function Payment() {
               🏦
               <span>Net Banking</span>
             </button>
+
+            {/* CASH ON ARRIVAL */}
+            <button
+              type="button"
+              onClick={() =>
+                setPaymentMethod("cash")
+              }
+              style={getMethodStyle(
+                paymentMethod === "cash"
+              )}
+            >
+              💵
+              <span>Cash on Arrival</span>
+            </button>
           </div>
 
           <form onSubmit={handlePayment}>
@@ -302,7 +388,7 @@ function Payment() {
 
                 <input
                   type="text"
-                  placeholder="1234 5678 9012 3456"
+                  placeholder="XXXX XXXX XXXX XXXX"
                   value={cardNumber}
                   maxLength="19"
                   onChange={(e) =>
@@ -418,6 +504,39 @@ function Payment() {
                     Bank of Baroda
                   </option>
                 </select>
+              </div>
+            )}
+
+            {/* ================= CASH ON ARRIVAL ================= */}
+
+            {paymentMethod === "cash" && (
+              <div>
+                <h3 style={sectionTitle}>
+                  💵 Cash on Arrival
+                </h3>
+
+                <div
+                  style={{
+                    background: "#fff8e8",
+                    border: "1px solid #f0d58c",
+                    borderRadius: "10px",
+                    padding: "15px",
+                    marginBottom: "15px",
+                  }}
+                >
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: "14px",
+                      color: "#665200",
+                      lineHeight: "1.5",
+                    }}
+                  >
+                    You can pay the total amount of{" "}
+                    <strong>₹{totalAmount}</strong>{" "}
+                    when you arrive at the property.
+                  </p>
+                </div>
               </div>
             )}
 
@@ -569,7 +688,7 @@ const totalRow = {
 
 const methodContainer = {
   display: "grid",
-  gridTemplateColumns: "repeat(3, 1fr)",
+  gridTemplateColumns: "repeat(4, 1fr)",
   gap: "8px",
   marginBottom: "20px",
 };

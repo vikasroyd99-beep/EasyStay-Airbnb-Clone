@@ -19,7 +19,8 @@ function AdminDashboard() {
     image: "",
   });
 
-  // Load rooms
+  // ================= LOAD ROOMS =================
+
   useEffect(() => {
     axios
       .get("http://localhost:5000/api/listings")
@@ -31,7 +32,8 @@ function AdminDashboard() {
       });
   }, []);
 
-  // Load saved bookings
+  // ================= LOAD BOOKINGS =================
+
   useEffect(() => {
     const savedBookings =
       JSON.parse(localStorage.getItem("bookings")) || [];
@@ -39,7 +41,8 @@ function AdminDashboard() {
     setBookings(savedBookings);
   }, []);
 
-  // Load registered users
+  // ================= LOAD USERS =================
+
   useEffect(() => {
     const savedUsers =
       JSON.parse(localStorage.getItem("users")) || [];
@@ -47,7 +50,8 @@ function AdminDashboard() {
     setUsers(savedUsers);
   }, []);
 
-  // Load payments
+  // ================= LOAD PAYMENTS =================
+
   useEffect(() => {
     const savedPayments =
       JSON.parse(localStorage.getItem("payments")) || [];
@@ -55,7 +59,8 @@ function AdminDashboard() {
     setPayments(savedPayments);
   }, []);
 
-  // Room form change
+  // ================= ROOM FORM CHANGE =================
+
   const handleRoomChange = (e) => {
     setRoomForm({
       ...roomForm,
@@ -63,21 +68,40 @@ function AdminDashboard() {
     });
   };
 
-  // Add room
-  const handleAddRoom = (e) => {
-    e.preventDefault();
+  // ================= ADD ROOM =================
 
-    const newRoom = {
-      id: Date.now(),
-      title: roomForm.title,
-      location: roomForm.location,
-      price: Number(roomForm.price),
-      image:
-        roomForm.image ||
-        "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800",
-    };
+  const handleAddRoom = async (e) => {
+  e.preventDefault();
 
-    setRooms([...rooms, newRoom]);
+  const newRoom = {
+    title: roomForm.title,
+    location: roomForm.location,
+    price: Number(roomForm.price),
+    image:
+      roomForm.image ||
+      "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800",
+  };
+
+  try {
+    const response = await axios.post(
+      "http://localhost:5000/api/listings",
+      newRoom
+    );
+
+    const addedRoom =
+      response.data.listing ||
+      response.data;
+
+    setRooms((currentRooms) => [
+      ...currentRooms,
+      addedRoom,
+    ]);
+
+    // Tell Home page that listings changed
+    localStorage.setItem(
+      "listingUpdated",
+      Date.now().toString()
+    );
 
     setRoomForm({
       title: "",
@@ -89,28 +113,65 @@ function AdminDashboard() {
     setShowRoomForm(false);
 
     alert("Room added successfully!");
-  };
-
-  // Delete room
-  const deleteRoom = (id) => {
-    const confirmDelete = window.confirm(
-      "Are you sure you want to delete this room?"
+  } catch (error) {
+    console.error(
+      "Error adding room:",
+      error
     );
 
-    if (!confirmDelete) {
-      return;
-    }
+    alert(
+      error.response?.data?.message ||
+        "Failed to add room."
+    );
+  }
+};
 
-    const updatedRooms = rooms.filter(
-      (room) => (room.id || room._id) !== id
+  // ================= DELETE ROOM =================
+
+  const deleteRoom = async (id) => {
+  const confirmDelete = window.confirm(
+    "Are you sure you want to delete this room?"
+  );
+
+  if (!confirmDelete) {
+    return;
+  }
+
+  try {
+    // Delete from backend
+    await axios.delete(
+      `http://localhost:5000/api/listings/${id}`
     );
 
-    setRooms(updatedRooms);
+    // Delete from Admin Dashboard immediately
+    setRooms((currentRooms) =>
+      currentRooms.filter(
+        (room) =>
+          (room.id || room._id) !== id
+      )
+    );
+
+    // Tell Home page to refresh listings
+    localStorage.setItem(
+      "listingUpdated",
+      Date.now().toString()
+    );
 
     alert("Room deleted successfully!");
-  };
+  } catch (error) {
+    console.error(
+      "Error deleting room:",
+      error
+    );
 
-  // Logout
+    alert(
+      error.response?.data?.message ||
+        "Failed to delete room."
+    );
+  }
+};
+  // ================= LOGOUT =================
+
   const handleLogout = () => {
     localStorage.removeItem("user");
     window.location.href = "/";
@@ -205,17 +266,18 @@ function AdminDashboard() {
 
       </aside>
 
-
       {/* ================= MAIN CONTENT ================= */}
 
       <main className="admin-main">
 
-        {/* HEADER */}
+        {/* ================= HEADER ================= */}
 
         <header className="admin-header">
 
           <div>
-            <h1>Welcome Admin 👨‍💼</h1>
+            <h1>
+              Welcome Admin 👨‍💼
+            </h1>
 
             <p>
               Manage your EasyStay platform
@@ -227,7 +289,6 @@ function AdminDashboard() {
           </div>
 
         </header>
-
 
         {/* ================= DASHBOARD ================= */}
 
@@ -244,6 +305,7 @@ function AdminDashboard() {
             <div className="stats-grid">
 
               <div className="stat-card">
+
                 <div className="stat-icon">
                   🏠
                 </div>
@@ -253,12 +315,15 @@ function AdminDashboard() {
                     {rooms.length}
                   </h3>
 
-                  <p>Total Rooms</p>
+                  <p>
+                    Total Rooms
+                  </p>
                 </div>
+
               </div>
 
-
               <div className="stat-card">
+
                 <div className="stat-icon">
                   📅
                 </div>
@@ -268,12 +333,15 @@ function AdminDashboard() {
                     {bookings.length}
                   </h3>
 
-                  <p>Total Bookings</p>
+                  <p>
+                    Total Bookings
+                  </p>
                 </div>
+
               </div>
 
-
               <div className="stat-card">
+
                 <div className="stat-icon">
                   👥
                 </div>
@@ -283,12 +351,15 @@ function AdminDashboard() {
                     {users.length}
                   </h3>
 
-                  <p>Registered Users</p>
+                  <p>
+                    Registered Users
+                  </p>
                 </div>
+
               </div>
 
-
               <div className="stat-card">
+
                 <div className="stat-icon">
                   💳
                 </div>
@@ -298,12 +369,14 @@ function AdminDashboard() {
                     {payments.length}
                   </h3>
 
-                  <p>Total Payments</p>
+                  <p>
+                    Total Payments
+                  </p>
                 </div>
+
               </div>
 
             </div>
-
 
             {/* QUICK ACTIONS */}
 
@@ -364,7 +437,6 @@ function AdminDashboard() {
 
         )}
 
-
         {/* ================= ROOMS ================= */}
 
         {activeSection === "rooms" && (
@@ -374,6 +446,7 @@ function AdminDashboard() {
             <div className="section-header">
 
               <div>
+
                 <h2 className="section-title">
                   Manage Rooms
                 </h2>
@@ -381,6 +454,7 @@ function AdminDashboard() {
                 <p>
                   Add, edit and delete properties.
                 </p>
+
               </div>
 
               <button
@@ -394,7 +468,6 @@ function AdminDashboard() {
 
             </div>
 
-
             {/* ADD ROOM FORM */}
 
             {showRoomForm && (
@@ -405,9 +478,7 @@ function AdminDashboard() {
                   Add New Room
                 </h2>
 
-                <form
-                  onSubmit={handleAddRoom}
-                >
+                <form onSubmit={handleAddRoom}>
 
                   <input
                     type="text"
@@ -457,7 +528,6 @@ function AdminDashboard() {
 
             )}
 
-
             {/* ROOM TABLE */}
 
             <div className="table-card">
@@ -481,9 +551,11 @@ function AdminDashboard() {
                   {rooms.length === 0 ? (
 
                     <tr>
+
                       <td colSpan="5">
                         No rooms available.
                       </td>
+
                     </tr>
 
                   ) : (
@@ -508,9 +580,11 @@ function AdminDashboard() {
                         </td>
 
                         <td>
+
                           <strong>
                             {room.title}
                           </strong>
+
                         </td>
 
                         <td>
@@ -564,7 +638,6 @@ function AdminDashboard() {
 
         )}
 
-
         {/* ================= BOOKINGS ================= */}
 
         {activeSection === "bookings" && (
@@ -597,9 +670,11 @@ function AdminDashboard() {
                   {bookings.length === 0 ? (
 
                     <tr>
+
                       <td colSpan="6">
                         No bookings available.
                       </td>
+
                     </tr>
 
                   ) : (
@@ -643,11 +718,13 @@ function AdminDashboard() {
                           </td>
 
                           <td>
+
                             {booking.bookingDate
                               ? new Date(
                                   booking.bookingDate
                                 ).toLocaleDateString()
                               : "-"}
+
                           </td>
 
                         </tr>
@@ -666,7 +743,6 @@ function AdminDashboard() {
           </section>
 
         )}
-
 
         {/* ================= USERS ================= */}
 
@@ -698,9 +774,11 @@ function AdminDashboard() {
                   {users.length === 0 ? (
 
                     <tr>
+
                       <td colSpan="4">
                         No registered users found.
                       </td>
+
                     </tr>
 
                   ) : (
@@ -725,10 +803,12 @@ function AdminDashboard() {
                           </td>
 
                           <td>
+
                             <span className="role-badge">
                               {user.role ||
                                 "user"}
                             </span>
+
                           </td>
 
                         </tr>
@@ -747,7 +827,6 @@ function AdminDashboard() {
           </section>
 
         )}
-
 
         {/* ================= PAYMENTS ================= */}
 
@@ -780,9 +859,11 @@ function AdminDashboard() {
                   {payments.length === 0 ? (
 
                     <tr>
+
                       <td colSpan="5">
                         No payments available.
                       </td>
+
                     </tr>
 
                   ) : (

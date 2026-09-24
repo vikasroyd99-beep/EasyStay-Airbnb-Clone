@@ -1,8 +1,8 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import axios from "axios";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
-function Register() {
+const Register = () => {
   const navigate = useNavigate();
 
   const [name, setName] = useState("");
@@ -13,19 +13,20 @@ function Register() {
   const handleRegister = async (e) => {
     e.preventDefault();
 
-    // Check password
-    if (password !== confirmPassword) {
-      alert("Passwords do not match");
+    // Check all fields
+    if (!name || !email || !password || !confirmPassword) {
+      alert("Please fill all fields.");
       return;
     }
 
-    if (password.length < 6) {
-      alert("Password must be at least 6 characters");
+    // Check passwords
+    if (password !== confirmPassword) {
+      alert("Passwords do not match.");
       return;
     }
 
     try {
-      const response = await axios.post(
+      await axios.post(
         "http://localhost:5000/api/auth/register",
         {
           name,
@@ -34,11 +35,28 @@ function Register() {
         }
       );
 
-      alert(response.data.message || "Registration Successful!");
+      // SAVE REGISTERED USER FOR ADMIN DASHBOARD
+      const savedUsers =
+        JSON.parse(localStorage.getItem("users")) || [];
+
+      const newUser = {
+        name: name,
+        email: email,
+        role: "user",
+      };
+
+      savedUsers.push(newUser);
+
+      localStorage.setItem(
+        "users",
+        JSON.stringify(savedUsers)
+      );
+
+      alert("Registration successful!");
 
       navigate("/");
     } catch (error) {
-      console.error("Registration Error:", error);
+      console.error("Registration error:", error);
 
       alert(
         error.response?.data?.message ||
@@ -54,289 +72,154 @@ function Register() {
         display: "flex",
         justifyContent: "center",
         alignItems: "center",
-
-        backgroundImage:
-          "linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.55)), url('https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=1600)",
-
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundAttachment: "fixed",
-
-        fontFamily: "'Poppins', sans-serif",
-
-        padding: "30px",
+        background:
+          "linear-gradient(135deg, #667eea, #764ba2)",
       }}
     >
-      {/* Register Card */}
-
       <div
         style={{
           width: "400px",
-
-          padding: "40px",
-
-          borderRadius: "22px",
-
-          background: "rgba(255, 255, 255, 0.16)",
-
-          backdropFilter: "blur(18px)",
-          WebkitBackdropFilter: "blur(18px)",
-
-          border: "1px solid rgba(255,255,255,0.3)",
-
+          background: "white",
+          padding: "35px",
+          borderRadius: "15px",
           boxShadow:
-            "0 10px 40px rgba(0,0,0,0.35)",
-
-          textAlign: "center",
-
-          color: "white",
+            "0 10px 30px rgba(0,0,0,0.2)",
         }}
       >
-        {/* Logo */}
-
-        <div
-          style={{
-            fontSize: "48px",
-            marginBottom: "5px",
-          }}
-        >
-          🏡
-        </div>
-
-        <h1
-          style={{
-            margin: "0",
-            fontSize: "34px",
-            fontWeight: "700",
-            letterSpacing: "1px",
-          }}
-        >
-          EasyStay
-        </h1>
-
-        <p
-          style={{
-            marginTop: "8px",
-            marginBottom: "25px",
-            fontSize: "15px",
-            opacity: "0.9",
-          }}
-        >
-          Find your perfect stay
-        </p>
-
         <h2
           style={{
-            fontSize: "24px",
+            textAlign: "center",
             marginBottom: "25px",
           }}
         >
-          Create Your Account ✨
+          Create Account
         </h2>
-
-        {/* Register Form */}
 
         <form onSubmit={handleRegister}>
 
           {/* Name */}
+          <div style={{ marginBottom: "15px" }}>
+            <label>Name</label>
 
-          <input
-            type="text"
-            placeholder="👤 Full Name"
-            value={name}
-            onChange={(e) =>
-              setName(e.target.value)
-            }
-            required
-            style={{
-              width: "100%",
-              boxSizing: "border-box",
-
-              padding: "14px 16px",
-
-              marginBottom: "16px",
-
-              borderRadius: "10px",
-
-              border: "none",
-
-              outline: "none",
-
-              fontSize: "15px",
-
-              background:
-                "rgba(255,255,255,0.95)",
-            }}
-          />
+            <input
+              type="text"
+              placeholder="Enter your name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              style={{
+                width: "100%",
+                padding: "12px",
+                marginTop: "6px",
+                boxSizing: "border-box",
+                border: "1px solid #ccc",
+                borderRadius: "8px",
+              }}
+            />
+          </div>
 
           {/* Email */}
+          <div style={{ marginBottom: "15px" }}>
+            <label>Email</label>
 
-          <input
-            type="email"
-            placeholder="📧 Email Address"
-            value={email}
-            onChange={(e) =>
-              setEmail(e.target.value)
-            }
-            required
-            style={{
-              width: "100%",
-              boxSizing: "border-box",
-
-              padding: "14px 16px",
-
-              marginBottom: "16px",
-
-              borderRadius: "10px",
-
-              border: "none",
-
-              outline: "none",
-
-              fontSize: "15px",
-
-              background:
-                "rgba(255,255,255,0.95)",
-            }}
-          />
+            <input
+              type="email"
+              placeholder="Enter your email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              style={{
+                width: "100%",
+                padding: "12px",
+                marginTop: "6px",
+                boxSizing: "border-box",
+                border: "1px solid #ccc",
+                borderRadius: "8px",
+              }}
+            />
+          </div>
 
           {/* Password */}
+          <div style={{ marginBottom: "15px" }}>
+            <label>Password</label>
 
-          <input
-            type="password"
-            placeholder="🔒 Password"
-            value={password}
-            onChange={(e) =>
-              setPassword(e.target.value)
-            }
-            required
-            style={{
-              width: "100%",
-              boxSizing: "border-box",
-
-              padding: "14px 16px",
-
-              marginBottom: "16px",
-
-              borderRadius: "10px",
-
-              border: "none",
-
-              outline: "none",
-
-              fontSize: "15px",
-
-              background:
-                "rgba(255,255,255,0.95)",
-            }}
-          />
+            <input
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              style={{
+                width: "100%",
+                padding: "12px",
+                marginTop: "6px",
+                boxSizing: "border-box",
+                border: "1px solid #ccc",
+                borderRadius: "8px",
+              }}
+            />
+          </div>
 
           {/* Confirm Password */}
+          <div style={{ marginBottom: "20px" }}>
+            <label>Confirm Password</label>
 
-          <input
-            type="password"
-            placeholder="🔐 Confirm Password"
-            value={confirmPassword}
-            onChange={(e) =>
-              setConfirmPassword(e.target.value)
-            }
-            required
-            style={{
-              width: "100%",
-              boxSizing: "border-box",
-
-              padding: "14px 16px",
-
-              marginBottom: "22px",
-
-              borderRadius: "10px",
-
-              border: "none",
-
-              outline: "none",
-
-              fontSize: "15px",
-
-              background:
-                "rgba(255,255,255,0.95)",
-            }}
-          />
+            <input
+              type="password"
+              placeholder="Confirm your password"
+              value={confirmPassword}
+              onChange={(e) =>
+                setConfirmPassword(e.target.value)
+              }
+              style={{
+                width: "100%",
+                padding: "12px",
+                marginTop: "6px",
+                boxSizing: "border-box",
+                border: "1px solid #ccc",
+                borderRadius: "8px",
+              }}
+            />
+          </div>
 
           {/* Register Button */}
-
           <button
             type="submit"
             style={{
               width: "100%",
-
-              padding: "14px",
-
-              border: "none",
-
-              borderRadius: "10px",
-
-              background:
-                "linear-gradient(135deg, #ff385c, #e61e4d)",
-
+              padding: "12px",
+              background: "#ff385c",
               color: "white",
-
-              fontSize: "17px",
-
-              fontWeight: "600",
-
+              border: "none",
+              borderRadius: "8px",
+              fontSize: "16px",
               cursor: "pointer",
-
-              boxShadow:
-                "0 5px 18px rgba(230,30,77,0.4)",
             }}
           >
-            Create Account
+            Register
           </button>
         </form>
 
         {/* Login Link */}
-
         <p
           style={{
-            marginTop: "25px",
-            fontSize: "14px",
+            textAlign: "center",
+            marginTop: "20px",
           }}
         >
           Already have an account?{" "}
 
-          <Link
-            to="/"
+          <span
+            onClick={() => navigate("/")}
             style={{
-              color: "#fff",
-              fontWeight: "700",
-              textDecoration: "underline",
+              color: "#ff385c",
+              cursor: "pointer",
+              fontWeight: "bold",
             }}
           >
             Login
-          </Link>
+          </span>
         </p>
-
-        {/* Back */}
-
-        <Link
-          to="/"
-          style={{
-            display: "inline-block",
-
-            marginTop: "8px",
-
-            color: "white",
-
-            textDecoration: "none",
-
-            fontSize: "14px",
-          }}
-        >
-          ← Back to Login
-        </Link>
       </div>
     </div>
   );
-}
+};
 
 export default Register;

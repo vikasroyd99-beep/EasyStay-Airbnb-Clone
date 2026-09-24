@@ -1,78 +1,100 @@
 const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 
-// Register
+// REGISTER
 exports.register = async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
-    const userExists = await User.findOne({ email });
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        message: "Please fill all fields",
+      });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+
+    const userExists = await User.findOne({
+      email: cleanEmail,
+    });
 
     if (userExists) {
-      return res.json({ message: "Email already exists" });
+      return res.status(400).json({
+        message: "Email already exists",
+      });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = new User({
-      name,
-      email,
+      name: name.trim(),
+      email: cleanEmail,
       password: hashedPassword,
-      role: "user", // Every registered user is a normal user
+      role: "user",
     });
 
     await user.save();
 
-    res.json({
-      success: true,
+    res.status(201).json({
       message: "Registration Successful",
     });
-  } catch (err) {
-    res.status(500).json(err);
+  } catch (error) {
+    console.error("Registration Error:", error);
+
+    res.status(500).json({
+      message: "Registration failed",
+    });
   }
 };
 
-// Login
+// LOGIN
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Find User
-    const user = await User.findOne({ email });
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Please enter email and password",
+      });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+
+    const user = await User.findOne({
+      email: cleanEmail,
+    });
 
     if (!user) {
-      return res.status(400).json({
-        success: false,
+      return res.status(404).json({
         message: "User not found",
       });
     }
 
-    // Check Password
-    const isMatch = await bcrypt.compare(password, user.password);
+    const passwordMatch = await bcrypt.compare(
+      password,
+      user.password
+    );
 
-    if (!isMatch) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid Password",
+    if (!passwordMatch) {
+      return res.status(401).json({
+        message: "Incorrect password",
       });
     }
 
-    // Login Success
     res.status(200).json({
-      success: true,
-      message: "Login Successful",
-      role: user.role,
+      message: "Login successful",
       user: {
         id: user._id,
         name: user.name,
         email: user.email,
+        role: user.role,
       },
     });
+  } catch (error) {
+    console.error("Login Error:", error);
 
-  } catch (err) {
     res.status(500).json({
-      success: false,
-      message: err.message,
+      message: "Login failed",
     });
   }
 };
