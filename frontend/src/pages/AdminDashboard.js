@@ -1,6 +1,22 @@
+
 import { useEffect, useState } from "react";
 import axios from "axios";
 import "./AdminDashboard.css";
+
+const API_URL =
+  "https://easystay-airbnb-clone-1.onrender.com";
+
+const DEFAULT_IMAGE =
+  "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800";
+
+function readLocalArray(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+}
 
 function AdminDashboard() {
   const [activeSection, setActiveSection] = useState("dashboard");
@@ -11,6 +27,11 @@ function AdminDashboard() {
   const [payments, setPayments] = useState([]);
 
   const [showRoomForm, setShowRoomForm] = useState(false);
+  const [loadingRooms, setLoadingRooms] = useState(true);
+  const [savingRoom, setSavingRoom] = useState(false);
+  const [deletingRoomId, setDeletingRoomId] = useState(null);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const [roomForm, setRoomForm] = useState({
     title: "",
@@ -19,376 +40,294 @@ function AdminDashboard() {
     image: "",
   });
 
-  // ================= LOAD ROOMS =================
+  // Load rooms from the deployed backend.
+  const loadRooms = async () => {
+    setLoadingRooms(true);
+    setError("");
+
+    try {
+      const response = await axios.get(
+        `${API_URL}/api/listings`
+      );
+
+      const data = Array.isArray(response.data)
+        ? response.data
+        : response.data?.listings;
+
+      setRooms(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("Error loading rooms:", err);
+
+      setError(
+        err.response?.data?.message ||
+          "Unable to load rooms. Check your backend and database."
+      );
+    } finally {
+      setLoadingRooms(false);
+    }
+  };
 
   useEffect(() => {
-    axios
-      .get("http://localhost:5000/api/listings")
-      .then((response) => {
-        setRooms(response.data);
-      })
-      .catch((error) => {
-        console.error("Error loading rooms:", error);
+    loadRooms();
+  }, []);
+
+  // These sections currently use browser-local data.
+  // They are not yet connected to database APIs.
+  useEffect(() => {
+    const loadLocalData = () => {
+      setBookings(readLocalArray("bookings"));
+      setUsers(readLocalArray("users"));
+      setPayments(readLocalArray("payments"));
+    };
+
+    loadLocalData();
+
+    window.addEventListener("focus", loadLocalData);
+
+    return () => {
+      window.removeEventListener("focus", loadLocalData);
+    };
+  }, []);
+
+  const handleRoomChange = (event) => {
+    const { name, value } = event.target;
+
+    setRoomForm((current) => ({
+      ...current,
+      [name]: value,
+    }));
+  };
+
+  // Add a room using the deployed backend.
+  const handleAddRoom = async (event) => {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    const price = Number(roomForm.price);
+
+    if (!roomForm.title.trim() || !roomForm.location.trim()) {
+      setError("Please enter the property name and location.");
+      return;
+    }
+
+    if (!Number.isFinite(price) || price < 0) {
+      setError("Please enter a valid price.");
+      return;
+    }
+
+    const newRoom = {
+      title: roomForm.title.trim(),
+      location: roomForm.location.trim(),
+      price,
+      image: roomForm.image.trim() || DEFAULT_IMAGE,
+    };
+
+    setSavingRoom(true);
+
+    try {
+      const response = await axios.post(
+        `${API_URL}/api/listings`,
+        newRoom
+      );
+
+      const addedRoom =
+        response.data?.listing || response.data?.room || response.data;
+
+      if (!addedRoom || !(addedRoom._id || addedRoom.id)) {
+        await loadRooms();
+      } else {
+        setRooms((current) => [...current, addedRoom]);
+      }
+
+      localStorage.setItem("listingUpdated", Date.now().toString());
+
+      setRoomForm({
+        title: "",
+        location: "",
+        price: "",
+        image: "",
       });
-  }, []);
 
-  // ================= LOAD BOOKINGS =================
+      setShowRoomForm(false);
+      setSuccess("Property added successfully.");
+    } catch (err) {
+      console.error("Error adding room:", err);
 
-  useEffect(() => {
-    const savedBookings =
-      JSON.parse(localStorage.getItem("bookings")) || [];
-
-    setBookings(savedBookings);
-  }, []);
-
-  // ================= LOAD USERS =================
-
-  useEffect(() => {
-    const savedUsers =
-      JSON.parse(localStorage.getItem("users")) || [];
-
-    setUsers(savedUsers);
-  }, []);
-
-  // ================= LOAD PAYMENTS =================
-
-  useEffect(() => {
-    const savedPayments =
-      JSON.parse(localStorage.getItem("payments")) || [];
-
-    setPayments(savedPayments);
-  }, []);
-
-  // ================= ROOM FORM CHANGE =================
-
-  const handleRoomChange = (e) => {
-    setRoomForm({
-      ...roomForm,
-      [e.target.name]: e.target.value,
-    });
+      setError(
+        err.response?.data?.message ||
+          "Could not add the property. Check your backend route and server logs."
+      );
+    } finally {
+      setSavingRoom(false);
+    }
   };
 
-  // ================= ADD ROOM =================
+  // Delete a room using the deployed backend.
+  const deleteRoom = async (room) => {
+    const id = room._id || room.id;
 
-  const handleAddRoom = async (e) => {
-  e.preventDefault();
+    if (!id) {
+      setError("This property has no valid database ID.");
+      return;
+    }
 
-  const newRoom = {
-    title: roomForm.title,
-    location: roomForm.location,
-    price: Number(roomForm.price),
-    image:
-      roomForm.image ||
-      "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800",
+    if (!window.confirm(`Delete "${room.title || "this property"}"?`)) {
+      return;
+    }
+
+    setError("");
+    setSuccess("");
+    setDeletingRoomId(id);
+
+    try {
+      await axios.delete(`${API_URL}/api/listings/${id}`);
+
+      setRooms((current) =>
+        current.filter((item) => (item._id || item.id) !== id)
+      );
+
+      localStorage.setItem("listingUpdated", Date.now().toString());
+      setSuccess("Property deleted successfully.");
+    } catch (err) {
+      console.error("Error deleting room:", err);
+
+      setError(
+        err.response?.data?.message ||
+          "Could not delete the property. Check that your backend supports DELETE /api/listings/:id."
+      );
+    } finally {
+      setDeletingRoomId(null);
+    }
   };
-
-  try {
-    const response = await axios.post(
-      "http://localhost:5000/api/listings",
-      newRoom
-    );
-
-    const addedRoom =
-      response.data.listing ||
-      response.data;
-
-    setRooms((currentRooms) => [
-      ...currentRooms,
-      addedRoom,
-    ]);
-
-    // Tell Home page that listings changed
-    localStorage.setItem(
-      "listingUpdated",
-      Date.now().toString()
-    );
-
-    setRoomForm({
-      title: "",
-      location: "",
-      price: "",
-      image: "",
-    });
-
-    setShowRoomForm(false);
-
-    alert("Room added successfully!");
-  } catch (error) {
-    console.error(
-      "Error adding room:",
-      error
-    );
-
-    alert(
-      error.response?.data?.message ||
-        "Failed to add room."
-    );
-  }
-};
-
-  // ================= DELETE ROOM =================
-
-  const deleteRoom = async (id) => {
-  const confirmDelete = window.confirm(
-    "Are you sure you want to delete this room?"
-  );
-
-  if (!confirmDelete) {
-    return;
-  }
-
-  try {
-    // Delete from backend
-    await axios.delete(
-      `http://localhost:5000/api/listings/${id}`
-    );
-
-    // Delete from Admin Dashboard immediately
-    setRooms((currentRooms) =>
-      currentRooms.filter(
-        (room) =>
-          (room.id || room._id) !== id
-      )
-    );
-
-    // Tell Home page to refresh listings
-    localStorage.setItem(
-      "listingUpdated",
-      Date.now().toString()
-    );
-
-    alert("Room deleted successfully!");
-  } catch (error) {
-    console.error(
-      "Error deleting room:",
-      error
-    );
-
-    alert(
-      error.response?.data?.message ||
-        "Failed to delete room."
-    );
-  }
-};
-  // ================= LOGOUT =================
 
   const handleLogout = () => {
     localStorage.removeItem("user");
     window.location.href = "/";
   };
 
+  const formatPrice = (value) => {
+    const amount = Number(value);
+
+    return Number.isFinite(amount)
+      ? `₹${amount.toLocaleString("en-IN")}`
+      : "—";
+  };
+
   return (
     <div className="admin-layout">
-
-      {/* ================= SIDEBAR ================= */}
-
       <aside className="admin-sidebar">
+        <div className="admin-logo">🏡 EasyStay</div>
 
-        <div className="admin-logo">
-          🏡 EasyStay
-        </div>
-
-        <div className="admin-menu">
-
-          <button
-            className={
-              activeSection === "dashboard"
-                ? "menu-item active"
-                : "menu-item"
-            }
-            onClick={() =>
-              setActiveSection("dashboard")
-            }
-          >
-            📊 Dashboard
-          </button>
-
-          <button
-            className={
-              activeSection === "rooms"
-                ? "menu-item active"
-                : "menu-item"
-            }
-            onClick={() =>
-              setActiveSection("rooms")
-            }
-          >
-            🏠 Manage Rooms
-          </button>
-
-          <button
-            className={
-              activeSection === "bookings"
-                ? "menu-item active"
-                : "menu-item"
-            }
-            onClick={() =>
-              setActiveSection("bookings")
-            }
-          >
-            📅 Bookings
-          </button>
-
-          <button
-            className={
-              activeSection === "users"
-                ? "menu-item active"
-                : "menu-item"
-            }
-            onClick={() =>
-              setActiveSection("users")
-            }
-          >
-            👥 Registered Users
-          </button>
-
-          <button
-            className={
-              activeSection === "payments"
-                ? "menu-item active"
-                : "menu-item"
-            }
-            onClick={() =>
-              setActiveSection("payments")
-            }
-          >
-            💳 Payments
-          </button>
-
-        </div>
+        <nav className="admin-menu">
+          {[
+            ["dashboard", "📊 Dashboard"],
+            ["rooms", "🏠 Manage Rooms"],
+            ["bookings", "📅 Bookings"],
+            ["users", "👥 Registered Users"],
+            ["payments", "💳 Payments"],
+          ].map(([section, label]) => (
+            <button
+              key={section}
+              type="button"
+              className={
+                activeSection === section
+                  ? "menu-item active"
+                  : "menu-item"
+              }
+              onClick={() => {
+                setActiveSection(section);
+                setError("");
+                setSuccess("");
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
 
         <button
+          type="button"
           className="logout-button"
           onClick={handleLogout}
         >
           🚪 Logout
         </button>
-
       </aside>
 
-      {/* ================= MAIN CONTENT ================= */}
-
       <main className="admin-main">
-
-        {/* ================= HEADER ================= */}
-
         <header className="admin-header">
-
           <div>
-            <h1>
-              Welcome Admin 👨‍💼
-            </h1>
-
-            <p>
-              Manage your EasyStay platform
-            </p>
+            <h1>Welcome Admin 👨‍💼</h1>
+            <p>Manage your EasyStay platform</p>
           </div>
 
-          <div className="admin-profile">
-            👨‍💼
-          </div>
-
+          <div className="admin-profile">👨‍💼</div>
         </header>
 
-        {/* ================= DASHBOARD ================= */}
+        {error && (
+          <div className="admin-message error-message" role="alert">
+            {error}
+            <button type="button" onClick={() => setError("")}>
+              Dismiss
+            </button>
+          </div>
+        )}
 
+        {success && (
+          <div className="admin-message success-message" role="status">
+            {success}
+            <button type="button" onClick={() => setSuccess("")}>
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* DASHBOARD */}
         {activeSection === "dashboard" && (
-
           <section>
-
-            <h2 className="section-title">
-              Dashboard Overview
-            </h2>
-
-            {/* STATISTICS */}
+            <h2 className="section-title">Dashboard Overview</h2>
 
             <div className="stats-grid">
-
               <div className="stat-card">
-
-                <div className="stat-icon">
-                  🏠
-                </div>
-
+                <div className="stat-icon">🏠</div>
                 <div>
-                  <h3>
-                    {rooms.length}
-                  </h3>
-
-                  <p>
-                    Total Rooms
-                  </p>
+                  <h3>{rooms.length}</h3>
+                  <p>Total Rooms</p>
                 </div>
-
               </div>
 
               <div className="stat-card">
-
-                <div className="stat-icon">
-                  📅
-                </div>
-
+                <div className="stat-icon">📅</div>
                 <div>
-                  <h3>
-                    {bookings.length}
-                  </h3>
-
-                  <p>
-                    Total Bookings
-                  </p>
+                  <h3>{bookings.length}</h3>
+                  <p>Total Bookings</p>
                 </div>
-
               </div>
 
               <div className="stat-card">
-
-                <div className="stat-icon">
-                  👥
-                </div>
-
+                <div className="stat-icon">👥</div>
                 <div>
-                  <h3>
-                    {users.length}
-                  </h3>
-
-                  <p>
-                    Registered Users
-                  </p>
+                  <h3>{users.length}</h3>
+                  <p>Registered Users</p>
                 </div>
-
               </div>
 
               <div className="stat-card">
-
-                <div className="stat-icon">
-                  💳
-                </div>
-
+                <div className="stat-icon">💳</div>
                 <div>
-                  <h3>
-                    {payments.length}
-                  </h3>
-
-                  <p>
-                    Total Payments
-                  </p>
+                  <h3>{payments.length}</h3>
+                  <p>Total Payments</p>
                 </div>
-
               </div>
-
             </div>
 
-            {/* QUICK ACTIONS */}
-
             <div className="dashboard-panel">
-
-              <h2>
-                Quick Actions
-              </h2>
+              <h2>Quick Actions</h2>
 
               <div className="quick-actions">
-
                 <button
+                  type="button"
                   onClick={() => {
                     setActiveSection("rooms");
                     setShowRoomForm(true);
@@ -398,92 +337,64 @@ function AdminDashboard() {
                 </button>
 
                 <button
-                  onClick={() =>
-                    setActiveSection("rooms")
-                  }
+                  type="button"
+                  onClick={() => setActiveSection("rooms")}
                 >
                   🏠 Manage Rooms
                 </button>
 
                 <button
-                  onClick={() =>
-                    setActiveSection("bookings")
-                  }
+                  type="button"
+                  onClick={() => setActiveSection("bookings")}
                 >
                   📅 View Bookings
                 </button>
 
                 <button
-                  onClick={() =>
-                    setActiveSection("users")
-                  }
+                  type="button"
+                  onClick={() => setActiveSection("users")}
                 >
                   👥 View Users
                 </button>
 
                 <button
-                  onClick={() =>
-                    setActiveSection("payments")
-                  }
+                  type="button"
+                  onClick={() => setActiveSection("payments")}
                 >
-                  💳 Manage Payments
+                  💳 View Payments
                 </button>
-
               </div>
-
             </div>
-
           </section>
-
         )}
 
-        {/* ================= ROOMS ================= */}
-
+        {/* ROOM MANAGEMENT */}
         {activeSection === "rooms" && (
-
           <section>
-
             <div className="section-header">
-
               <div>
-
-                <h2 className="section-title">
-                  Manage Rooms
-                </h2>
-
-                <p>
-                  Add, edit and delete properties.
-                </p>
-
+                <h2 className="section-title">Manage Rooms</h2>
+                <p>Add and delete properties from EasyStay.</p>
               </div>
 
               <button
+                type="button"
                 className="primary-button"
-                onClick={() =>
-                  setShowRoomForm(!showRoomForm)
-                }
+                onClick={() => setShowRoomForm((current) => !current)}
               >
-                ➕ Add New Room
+                {showRoomForm ? "Cancel" : "➕ Add New Room"}
               </button>
-
             </div>
 
-            {/* ADD ROOM FORM */}
-
             {showRoomForm && (
-
               <div className="form-card">
-
-                <h2>
-                  Add New Room
-                </h2>
+                <h2>Add New Property</h2>
 
                 <form onSubmit={handleAddRoom}>
-
                   <input
                     type="text"
                     name="title"
-                    placeholder="Room / Property Name"
+                    placeholder="Property name"
                     value={roomForm.title}
                     onChange={handleRoomChange}
                     required
@@ -501,16 +412,18 @@ function AdminDashboard() {
                   <input
                     type="number"
                     name="price"
-                    placeholder="Price per night"
+                    placeholder="Price per night (₹)"
+                    min="0"
+                    step="1"
                     value={roomForm.price}
                     onChange={handleRoomChange}
                     required
                   />
 
                   <input
-                    type="text"
+                    type="url"
                     name="image"
-                    placeholder="Image URL"
+                    placeholder="Image URL (optional)"
                     value={roomForm.image}
                     onChange={handleRoomChange}
                   />
@@ -518,332 +431,206 @@ function AdminDashboard() {
                   <button
                     type="submit"
                     className="primary-button"
+                    disabled={savingRoom}
                   >
-                    Save Room
+                    {savingRoom ? "Saving..." : "Save Property"}
                   </button>
-
                 </form>
-
               </div>
-
             )}
 
-            {/* ROOM TABLE */}
-
             <div className="table-card">
-
-              <table>
-
-                <thead>
-
-                  <tr>
-                    <th>Image</th>
-                    <th>Room</th>
-                    <th>Location</th>
-                    <th>Price</th>
-                    <th>Actions</th>
-                  </tr>
-
-                </thead>
-
-                <tbody>
-
-                  {rooms.length === 0 ? (
-
+              {loadingRooms ? (
+                <p>Loading properties...</p>
+              ) : (
+                <table>
+                  <thead>
                     <tr>
-
-                      <td colSpan="5">
-                        No rooms available.
-                      </td>
-
+                      <th>Image</th>
+                      <th>Property</th>
+                      <th>Location</th>
+                      <th>Price / Night</th>
+                      <th>Actions</th>
                     </tr>
+                  </thead>
 
-                  ) : (
-
-                    rooms.map((room) => (
-
-                      <tr
-                        key={
-                          room.id ||
-                          room._id
-                        }
-                      >
-
-                        <td>
-
-                          <img
-                            src={room.image}
-                            alt={room.title}
-                            className="table-image"
-                          />
-
-                        </td>
-
-                        <td>
-
-                          <strong>
-                            {room.title}
-                          </strong>
-
-                        </td>
-
-                        <td>
-                          {room.location}
-                        </td>
-
-                        <td>
-                          ₹{room.price}
-                        </td>
-
-                        <td>
-
-                          <button
-                            className="edit-button"
-                            onClick={() =>
-                              alert(
-                                "Edit room functionality will be connected to the backend next."
-                              )
-                            }
-                          >
-                            ✏️ Edit
-                          </button>
-
-                          <button
-                            className="delete-button"
-                            onClick={() =>
-                              deleteRoom(
-                                room.id ||
-                                room._id
-                              )
-                            }
-                          >
-                            🗑️ Delete
-                          </button>
-
-                        </td>
-
+                  <tbody>
+                    {rooms.length === 0 ? (
+                      <tr>
+                        <td colSpan="5">No properties found.</td>
                       </tr>
+                    ) : (
+                      rooms.map((room, index) => (
+                        <tr key={room._id || room.id || index}>
+                          <td>
+                            <img
+                              src={room.image || DEFAULT_IMAGE}
+                              alt={room.title || "Property"}
+                              className="table-image"
+                              onError={(event) => {
+                                event.currentTarget.src = DEFAULT_IMAGE;
+                              }}
+                            />
+                          </td>
 
-                    ))
+                          <td>
+                            <strong>{room.title || "Untitled property"}</strong>
+                          </td>
 
-                  )}
+                          <td>{room.location || "—"}</td>
 
-                </tbody>
+                          <td>{formatPrice(room.price)}</td>
 
-              </table>
+                          <td>
+                            <button
+                              type="button"
+                              className="delete-button"
+                              disabled={
+                                deletingRoomId === (room._id || room.id)
+                              }
+                              onClick={() => deleteRoom(room)}
+                            >
+                              {deletingRoomId === (room._id || room.id)
+                                ? "Deleting..."
+                                : "🗑️ Delete"}
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              )}
 
+              <button
+                type="button"
+                onClick={loadRooms}
+                disabled={loadingRooms}
+              >
+                ↻ Refresh Properties
+              </button>
             </div>
-
           </section>
-
         )}
 
-        {/* ================= BOOKINGS ================= */}
-
+        {/* BOOKINGS */}
         {activeSection === "bookings" && (
-
           <section>
-
-            <h2 className="section-title">
-              📅 All Bookings
-            </h2>
+            <h2 className="section-title">📅 All Bookings</h2>
+            <p className="admin-note">
+              These entries are currently read from this browser's local
+              storage, not from a shared bookings database.
+            </p>
 
             <div className="table-card">
-
               <table>
-
                 <thead>
-
                   <tr>
                     <th>Customer</th>
-                    <th>Room</th>
+                    <th>Property</th>
                     <th>Location</th>
                     <th>Price</th>
                     <th>Status</th>
                     <th>Date</th>
                   </tr>
-
                 </thead>
 
                 <tbody>
-
                   {bookings.length === 0 ? (
-
                     <tr>
-
-                      <td colSpan="6">
-                        No bookings available.
-                      </td>
-
+                      <td colSpan="6">No local bookings found.</td>
                     </tr>
-
                   ) : (
-
-                    bookings.map(
-                      (booking, index) => (
-
-                        <tr key={index}>
-
-                          <td>
-                            {booking.userEmail ||
-                              booking.customerName ||
-                              "Customer"}
-                          </td>
-
-                          <td>
-                            {booking.roomTitle ||
-                              booking.title ||
-                              "Room"}
-                          </td>
-
-                          <td>
-                            {booking.location ||
-                              "-"}
-                          </td>
-
-                          <td>
-                            ₹
-                            {booking.price ||
-                              booking.amount ||
-                              0}
-                          </td>
-
-                          <td>
-
-                            <span className="status confirmed">
-                              {booking.status ||
-                                "Confirmed"}
-                            </span>
-
-                          </td>
-
-                          <td>
-
-                            {booking.bookingDate
-                              ? new Date(
-                                  booking.bookingDate
-                                ).toLocaleDateString()
-                              : "-"}
-
-                          </td>
-
-                        </tr>
-
-                      )
-                    )
-
+                    bookings.map((booking, index) => (
+                      <tr key={booking._id || index}>
+                        <td>
+                          {booking.userEmail ||
+                            booking.customerName ||
+                            "Customer"}
+                        </td>
+                        <td>{booking.roomTitle || booking.title || "Room"}</td>
+                        <td>{booking.location || "—"}</td>
+                        <td>
+                          {formatPrice(booking.price ?? booking.amount ?? 0)}
+                        </td>
+                        <td>
+                          <span className="status confirmed">
+                            {booking.status || "Confirmed"}
+                          </span>
+                        </td>
+                        <td>
+                          {booking.bookingDate
+                            ? new Date(
+                                booking.bookingDate
+                              ).toLocaleDateString()
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))
                   )}
-
                 </tbody>
-
               </table>
-
             </div>
-
           </section>
-
         )}
 
-        {/* ================= USERS ================= */}
-
+        {/* USERS */}
         {activeSection === "users" && (
-
           <section>
-
-            <h2 className="section-title">
-              👥 Registered Users
-            </h2>
+            <h2 className="section-title">👥 Registered Users</h2>
+            <p className="admin-note">
+              These entries are read from this browser's local storage.
+              They are not a complete list of registered accounts on the server.
+            </p>
 
             <div className="table-card">
-
               <table>
-
                 <thead>
-
                   <tr>
                     <th>#</th>
                     <th>Name</th>
                     <th>Email</th>
                     <th>Role</th>
                   </tr>
-
                 </thead>
 
                 <tbody>
-
                   {users.length === 0 ? (
-
                     <tr>
-
-                      <td colSpan="4">
-                        No registered users found.
-                      </td>
-
+                      <td colSpan="4">No local user records found.</td>
                     </tr>
-
                   ) : (
-
-                    users.map(
-                      (user, index) => (
-
-                        <tr key={index}>
-
-                          <td>
-                            {index + 1}
-                          </td>
-
-                          <td>
-                            {user.name ||
-                              "User"}
-                          </td>
-
-                          <td>
-                            {user.email ||
-                              "-"}
-                          </td>
-
-                          <td>
-
-                            <span className="role-badge">
-                              {user.role ||
-                                "user"}
-                            </span>
-
-                          </td>
-
-                        </tr>
-
-                      )
-                    )
-
+                    users.map((user, index) => (
+                      <tr key={user._id || user.id || index}>
+                        <td>{index + 1}</td>
+                        <td>{user.name || "User"}</td>
+                        <td>{user.email || "—"}</td>
+                        <td>
+                          <span className="role-badge">
+                            {user.role || "user"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
                   )}
-
                 </tbody>
-
               </table>
-
             </div>
-
           </section>
-
         )}
 
-        {/* ================= PAYMENTS ================= */}
-
+        {/* PAYMENTS */}
         {activeSection === "payments" && (
-
           <section>
-
-            <h2 className="section-title">
-              💳 Payment Management
-            </h2>
+            <h2 className="section-title">💳 Payment Management</h2>
+            <p className="admin-note">
+              These entries are read from this browser's local storage.
+              They do not confirm that a real payment was processed.
+            </p>
 
             <div className="table-card">
-
               <table>
-
                 <thead>
-
                   <tr>
                     <th>Customer</th>
                     <th>Payment ID</th>
@@ -851,78 +638,38 @@ function AdminDashboard() {
                     <th>Amount</th>
                     <th>Status</th>
                   </tr>
-
                 </thead>
 
                 <tbody>
-
                   {payments.length === 0 ? (
-
                     <tr>
-
-                      <td colSpan="5">
-                        No payments available.
-                      </td>
-
+                      <td colSpan="5">No local payment records found.</td>
                     </tr>
-
                   ) : (
-
-                    payments.map(
-                      (payment, index) => (
-
-                        <tr key={index}>
-
-                          <td>
-                            {payment.userEmail ||
-                              payment.customerName ||
-                              "-"}
-                          </td>
-
-                          <td>
-                            {payment.paymentId ||
-                              `PAY-${index + 1}`}
-                          </td>
-
-                          <td>
-                            {payment.method ||
-                              "Online Payment"}
-                          </td>
-
-                          <td>
-                            ₹
-                            {payment.amount ||
-                              0}
-                          </td>
-
-                          <td>
-
-                            <span className="status paid">
-                              {payment.status ||
-                                "Successful"}
-                            </span>
-
-                          </td>
-
-                        </tr>
-
-                      )
-                    )
-
+                    payments.map((payment, index) => (
+                      <tr key={payment._id || payment.paymentId || index}>
+                        <td>
+                          {payment.userEmail ||
+                            payment.customerName ||
+                            "—"}
+                        </td>
+                        <td>{payment.paymentId || `PAY-${index + 1}`}</td>
+                        <td>{payment.method || "—"}</td>
+                        <td>{formatPrice(payment.amount ?? 0)}</td>
+                        <td>
+                          <span className="status paid">
+                            {payment.status || "Unverified"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
                   )}
-
                 </tbody>
-
               </table>
-
             </div>
-
           </section>
-
         )}
-
       </main>
-
     </div>
   );
 }

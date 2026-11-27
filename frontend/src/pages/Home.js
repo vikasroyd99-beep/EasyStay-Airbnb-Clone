@@ -1,131 +1,271 @@
+
 import "./Home.css";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 
-function Home() {
-  const [listings, setListings] = useState([]);
-  const [search, setSearch] = useState("");
+const API_URL = "https://easystay-airbnb-clone-1.onrender.com";
 
+const DEFAULT_IMAGE =
+  "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800";
+
+const getListingId = (listing) =>
+  listing?._id || listing?.id || "";
+
+function Home() {
   const navigate = useNavigate();
 
-  const defaultImage =
-    "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800";
+  const [listings, setListings] = useState([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [wishlistIds, setWishlistIds] = useState([]);
+  const [notification, setNotification] = useState("");
 
-  // =========================
-  // LOAD ROOMS FROM BACKEND
-  // =========================
+  // Load wishlist IDs from local storage.
+  useEffect(() => {
+    try {
+      const savedWishlist = JSON.parse(
+        localStorage.getItem("wishlist") || "[]"
+      );
 
- useEffect(() => {
-  // Function to load rooms
-  const loadListings = async () => {
+      setWishlistIds(
+        Array.isArray(savedWishlist)
+          ? savedWishlist.map(getListingId).filter(Boolean)
+          : []
+      );
+    } catch (error) {
+      console.error("Unable to load wishlist:", error);
+      setWishlistIds([]);
+    }
+  }, []);
+
+  // Display a temporary notification.
+  const notify = useCallback((message) => {
+    setNotification(message);
+  }, []);
+
+  useEffect(() => {
+    if (!notification) return undefined;
+
+    const timer = setTimeout(() => {
+      setNotification("");
+    }, 2500);
+
+    return () => clearTimeout(timer);
+  }, [notification]);
+
+  // Fetch properties from the deployed backend.
+  const loadListings = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+
     try {
       const response = await axios.get(
-        "http://localhost:5000/api/listings"
+        `${API_URL}/api/listings`,
+        { timeout: 30000 }
       );
 
-      console.log(
-        "Listings received:",
-        response.data
-      );
+      const responseData = response.data;
 
-      setListings(response.data);
+      const data = Array.isArray(responseData)
+        ? responseData
+        : Array.isArray(responseData?.listings)
+        ? responseData.listings
+        : Array.isArray(responseData?.data)
+        ? responseData.data
+        : null;
+
+      if (!data) {
+        throw new Error(
+          "The listings API returned an unexpected response."
+        );
+      }
+
+      setListings(data);
     } catch (error) {
       console.error(
         "Error loading listings:",
-        error
+        error.response?.data || error.message
       );
+
+      setLoadError(
+        error.response?.data?.message ||
+          "Unable to load stays. Please check your connection and try again."
+      );
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
 
-  // Load rooms when Home opens
-  loadListings();
-
-  // ==========================================
-  // LISTEN FOR ADMIN ROOM CHANGES
-  // ==========================================
-
-  const handleListingUpdate = () => {
-    console.log(
-      "Room changed from Admin Dashboard. Refreshing Home..."
-    );
-
+  useEffect(() => {
     loadListings();
-  };
 
-  window.addEventListener(
-    "storage",
-    handleListingUpdate
-  );
+    // Listen for listing changes made in another browser tab.
+    const handleStorage = (event) => {
+      if (
+        event.key === "listings" ||
+        event.key === "listingUpdated"
+      ) {
+        loadListings();
+      }
 
-  // ==========================================
-  // CLEANUP
-  // ==========================================
+      if (event.key === "wishlist") {
+        try {
+          const saved = JSON.parse(event.newValue || "[]");
+          setWishlistIds(
+            Array.isArray(saved)
+              ? saved.map(getListingId).filter(Boolean)
+              : []
+          );
+        } catch {
+          setWishlistIds([]);
+        }
+      }
+    };
 
-  return () => {
-    window.removeEventListener(
-      "storage",
+    // Optional custom event for changes within the same tab.
+    const handleListingUpdate = () => {
+      loadListings();
+    };
+
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener(
+      "listingUpdated",
       handleListingUpdate
     );
-  };
-}, []);
 
-  // =========================
-  // ADD TO WISHLIST
-  // =========================
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener(
+        "listingUpdated",
+        handleListingUpdate
+      );
+    };
+  }, [loadListings]);
 
+  // Add a property to the wishlist.
   const addToWishlist = (listing) => {
-    let wishlist =
-      JSON.parse(localStorage.getItem("wishlist")) || [];
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem("wishlist") || "[]"
+      );
 
-    const exists = wishlist.find(
-      (item) =>
-        (item.id && item.id === listing.id) ||
-        (item._id && item._id === listing._id)
-    );
+      const wishlist = Array.isArray(saved) ? saved : [];
+      const listingId = getListingId(listing);
 
-    if (exists) {
-      alert("❤️ Room already in Wishlist");
-      return;
+      const exists = wishlist.some((item) => {
+        if (listingId && getListingId(item)) {
+          return getListingId(item) === listingId;
+        }
+
+        return (
+          item.title === listing.title &&
+          item.location === listing.location
+        );
+      });
+
+      if (exists) {
+        notify("❤️ This room is already in your wishlist.");
+        return;
+      }
+
+      const updatedWishlist = [...wishlist, listing];
+
+      localStorage.setItem(
+        "wishlist",
+        JSON.stringify(updatedWishlist)
+      );
+
+      setWishlistIds(
+        updatedWishlist.map(getListingId).filter(Boolean)
+      );
+
+      notify("❤️ Room added to your wishlist!");
+    } catch (error) {
+      console.error("Wishlist error:", error);
+      notify("Unable to update wishlist. Please try again.");
     }
-
-    wishlist.push(listing);
-
-    localStorage.setItem(
-      "wishlist",
-      JSON.stringify(wishlist)
-    );
-
-    alert("❤️ Added to Wishlist");
   };
 
-  // =========================
-  // SEARCH
-  // =========================
+  // Search by title or location.
+  const filteredRooms = listings.filter((listing) => {
+    const query = search.trim().toLowerCase();
 
-  const filteredRooms = listings.filter((listing) =>
-    `${listing.title || ""} ${listing.location || ""}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
+    return (
+      `${listing.title || ""} ${listing.location || ""}`
+        .toLowerCase()
+        .includes(query)
+    );
+  });
+
+  // Filter rooms by a selected destination.
+  const selectDestination = (destination) => {
+    setSearch(destination);
+
+    document
+      .getElementById("available-stays")
+      ?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const destinations = [
+    {
+      name: "Goa",
+      description: "Beach escapes",
+      className: "destination-goa",
+    },
+    {
+      name: "Hyderabad",
+      description: "City experiences",
+      className: "destination-hyderabad",
+    },
+    {
+      name: "Manali",
+      description: "Mountain retreats",
+      className: "destination-manali",
+    },
+    {
+      name: "Ooty",
+      description: "Peaceful getaways",
+      className: "destination-ooty",
+    },
+    {
+      name: "Munnar",
+      description: "Nature & greenery",
+      className: "destination-munnar",
+    },
+    {
+      name: "Jaipur",
+      description: "Royal experiences",
+      className: "destination-jaipur",
+    },
+  ];
 
   return (
     <>
       <Navbar />
 
       <main className="home-page">
+        {/* Notification */}
+        {notification && (
+          <div className="home-notification" role="status">
+            {notification}
+            <button
+              type="button"
+              onClick={() => setNotification("")}
+              aria-label="Dismiss notification"
+            >
+              ×
+            </button>
+          </div>
+        )}
 
-        {/* =========================
-            HERO SECTION
-        ========================= */}
-
+        {/* Hero section */}
         <section className="hero-section">
-
-          <div className="hero-overlay"></div>
+          <div className="hero-overlay" />
 
           <div className="hero-content">
-
             <span className="hero-badge">
               ✨ Discover your next getaway
             </span>
@@ -141,21 +281,25 @@ function Home() {
               and comfortable rooms with EasyStay.
             </p>
 
-            {/* SEARCH */}
-
-            <div className="hero-search">
-
-              <div className="search-icon">
-                🔍
-              </div>
+            <form
+              className="hero-search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                document
+                  .getElementById("available-stays")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              <div className="search-icon">🔍</div>
 
               <input
-                type="text"
+                type="search"
                 placeholder="Search by destination or property..."
                 value={search}
-                onChange={(e) =>
-                  setSearch(e.target.value)
+                onChange={(event) =>
+                  setSearch(event.target.value)
                 }
+                aria-label="Search properties"
               />
 
               {search && (
@@ -163,64 +307,48 @@ function Home() {
                   className="clear-search"
                   onClick={() => setSearch("")}
                   type="button"
+                  aria-label="Clear search"
                 >
                   ✕
                 </button>
               )}
 
-              <button
-                className="search-button"
-                type="button"
-              >
+              <button className="search-button" type="submit">
                 Search
               </button>
-
-            </div>
+            </form>
 
             <div className="hero-highlights">
-
               <div>
-                <strong>500+</strong>
-                <span>Stays</span>
+                <strong>{listings.length}+</strong>
+                <span>Available stays</span>
               </div>
 
               <div>
-                <strong>50+</strong>
-                <span>Destinations</span>
+                <strong>6</strong>
+                <span>Featured destinations</span>
               </div>
 
               <div>
                 <strong>4.8</strong>
-                <span>Guest Rating</span>
+                <span>Guest rating</span>
               </div>
-
             </div>
-
           </div>
-
         </section>
 
-
-        {/* =========================
-            AVAILABLE STAYS
-        ========================= */}
-
-        <section className="rooms-section">
-
+        {/* Available stays */}
+        <section
+          className="rooms-section"
+          id="available-stays"
+        >
           <div className="section-heading">
-
             <div>
-              <span className="section-label">
-                EXPLORE
-              </span>
-
-              <h2>
-                Discover your next stay
-              </h2>
-
+              <span className="section-label">EXPLORE</span>
+              <h2>Discover your next stay</h2>
               <p>
-                Handpicked places designed for
-                comfortable and memorable stays.
+                Handpicked places designed for comfortable
+                and memorable stays.
               </p>
             </div>
 
@@ -230,591 +358,372 @@ function Home() {
                 ? "property"
                 : "properties"}
             </div>
-
           </div>
 
-
-          {filteredRooms.length === 0 ? (
-
+          {loading ? (
+            <div className="no-rooms" role="status">
+              <div className="no-rooms-icon">🏡</div>
+              <h2>Finding your perfect stay...</h2>
+              <p>Please wait while we load available properties.</p>
+            </div>
+          ) : loadError ? (
+            <div className="no-rooms" role="alert">
+              <div className="no-rooms-icon">⚠️</div>
+              <h2>Unable to load stays</h2>
+              <p>{loadError}</p>
+              <button type="button" onClick={loadListings}>
+                Try Again
+              </button>
+            </div>
+          ) : filteredRooms.length === 0 ? (
             <div className="no-rooms">
-
-              <div className="no-rooms-icon">
-                🏡
-              </div>
-
-              <h2>
-                No stays found
-              </h2>
-
+              <div className="no-rooms-icon">🏡</div>
+              <h2>No stays found</h2>
               <p>
-                Try searching for another destination
-                or property.
+                {listings.length === 0
+                  ? "No properties are available yet."
+                  : "Try another destination or property name."}
               </p>
-
               <button
+                type="button"
                 onClick={() => setSearch("")}
               >
                 Show all stays
               </button>
-
             </div>
-
           ) : (
-
             <div className="rooms-grid">
+              {filteredRooms.map((listing, index) => {
+                const listingId = getListingId(listing);
 
-              {filteredRooms.map((listing) => (
+                const isWishlisted = wishlistIds.includes(
+                  listingId
+                );
 
-                <article
-                  key={
-                    listing.id ||
-                    listing._id
-                  }
-                  className="room-card"
-                >
+                return (
+                  <article
+                    key={
+                      listingId ||
+                      `${listing.title}-${listing.location}-${index}`
+                    }
+                    className="room-card"
+                  >
+                    <div className="room-image-wrapper">
+                      <img
+                        src={
+                          listing.image ||
+                          listing.imageUrl ||
+                          listing.photo ||
+                          DEFAULT_IMAGE
+                        }
+                        alt={listing.title || "EasyStay property"}
+                        className="room-image"
+                        loading="lazy"
+                        onError={(event) => {
+                          event.currentTarget.onerror = null;
+                          event.currentTarget.src = DEFAULT_IMAGE;
+                        }}
+                      />
 
-                  {/* IMAGE */}
+                      <div className="image-overlay" />
 
-                  <div className="room-image-wrapper">
-
-                    <img
-                      src={
-                        listing.image ||
-                        defaultImage
-                      }
-                      alt={listing.title}
-                      className="room-image"
-                    />
-
-                    <div className="image-overlay"></div>
-
-                    <span className="guest-favorite">
-                      ⭐ Guest favorite
-                    </span>
-
-                    <button
-                      className="wishlist-button"
-                      onClick={() =>
-                        addToWishlist(listing)
-                      }
-                      type="button"
-                      aria-label="Add to wishlist"
-                    >
-                      ♡
-                    </button>
-
-                  </div>
-
-
-                  {/* DETAILS */}
-
-                  <div className="room-content">
-
-                    <div className="room-top">
-
-                      <h3>
-                        {listing.title}
-                      </h3>
-
-                      <div className="rating">
-                        ★{" "}
-                        {listing.rating || "4.8"}
-                      </div>
-
-                    </div>
-
-                    <p className="room-location">
-                      📍 {listing.location}
-                    </p>
-
-                    <div className="room-divider"></div>
-
-                    <div className="room-bottom">
-
-                      <div className="room-price">
-
-                        <strong>
-                          ₹{listing.price}
-                        </strong>
-
-                        <span>
-                          / night
-                        </span>
-
-                      </div>
+                      <span className="guest-favorite">
+                        ⭐ Guest favorite
+                      </span>
 
                       <button
-                        className="details-button"
-                        onClick={() =>
-                          navigate("/room", {
-                            state: listing,
-                          })
-                        }
+                        className="wishlist-button"
                         type="button"
+                        onClick={() => addToWishlist(listing)}
+                        aria-label={
+                          isWishlisted
+                            ? "Room already in wishlist"
+                            : "Add room to wishlist"
+                        }
                       >
-                        View Details
+                        {isWishlisted ? "♥" : "♡"}
                       </button>
-
                     </div>
 
-                  </div>
+                    <div className="room-content">
+                      <div className="room-top">
+                        <h3>
+                          {listing.title || "Beautiful stay"}
+                        </h3>
 
-                </article>
+                        <div className="rating">
+                          ★ {listing.rating || "4.8"}
+                        </div>
+                      </div>
 
-              ))}
+                      <p className="room-location">
+                        📍 {listing.location || "Location available on request"}
+                      </p>
 
+                      <div className="room-divider" />
+
+                      <div className="room-bottom">
+                        <div className="room-price">
+                          <strong>
+                            ₹{Number(listing.price) || 0}
+                          </strong>
+                          <span>/ night</span>
+                        </div>
+
+                        <button
+                          className="details-button"
+                          type="button"
+                          onClick={() =>
+                            navigate("/room", {
+                              state: listing,
+                            })
+                          }
+                        >
+                          View Details
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
-
           )}
-
         </section>
 
-
-        {/* =========================
-            POPULAR DESTINATIONS
-        ========================= */}
-
+        {/* Popular destinations */}
         <section className="destinations-section">
-
           <div className="section-heading centered">
-
-            <span className="section-label">
-              GET INSPIRED
-            </span>
-
-            <h2>
-              Popular destinations
-            </h2>
-
+            <span className="section-label">GET INSPIRED</span>
+            <h2>Popular destinations</h2>
             <p>
-              Explore some of the most loved places
-              to stay.
+              Explore some of the most loved places to stay.
             </p>
-
           </div>
-
 
           <div className="destinations-grid">
-
-            <div
-              className="destination-card destination-goa"
-              onClick={() => setSearch("Goa")}
-            >
-              <div className="destination-overlay"></div>
-
-              <div className="destination-content">
-                <span>📍</span>
-                <h3>Goa</h3>
-                <p>Beach escapes</p>
-              </div>
-            </div>
-
-
-            <div
-              className="destination-card destination-hyderabad"
-              onClick={() =>
-                setSearch("Hyderabad")
-              }
-            >
-              <div className="destination-overlay"></div>
-
-              <div className="destination-content">
-                <span>📍</span>
-                <h3>Hyderabad</h3>
-                <p>City experiences</p>
-              </div>
-            </div>
-
-
-            <div
-              className="destination-card destination-manali"
-              onClick={() =>
-                setSearch("Manali")
-              }
-            >
-              <div className="destination-overlay"></div>
-
-              <div className="destination-content">
-                <span>📍</span>
-                <h3>Manali</h3>
-                <p>Mountain retreats</p>
-              </div>
-            </div>
-
-
-            <div
-              className="destination-card destination-ooty"
-              onClick={() =>
-                setSearch("Ooty")
-              }
-            >
-              <div className="destination-overlay"></div>
-
-              <div className="destination-content">
-                <span>📍</span>
-                <h3>Ooty</h3>
-                <p>Peaceful getaways</p>
-              </div>
-            </div>
-
-
-            <div
-              className="destination-card destination-munnar"
-              onClick={() =>
-                setSearch("Munnar")
-              }
-            >
-              <div className="destination-overlay"></div>
-
-              <div className="destination-content">
-                <span>📍</span>
-                <h3>Munnar</h3>
-                <p>Nature & greenery</p>
-              </div>
-            </div>
-
-
-            <div
-              className="destination-card destination-jaipur"
-              onClick={() =>
-                setSearch("Jaipur")
-              }
-            >
-              <div className="destination-overlay"></div>
-
-              <div className="destination-content">
-                <span>📍</span>
-                <h3>Jaipur</h3>
-                <p>Royal experiences</p>
-              </div>
-            </div>
-
+            {destinations.map((destination) => (
+              <button
+                type="button"
+                key={destination.name}
+                className={`destination-card ${destination.className}`}
+                onClick={() =>
+                  selectDestination(destination.name)
+                }
+                aria-label={`Search stays in ${destination.name}`}
+              >
+                <div className="destination-overlay" />
+                <div className="destination-content">
+                  <span>📍</span>
+                  <h3>{destination.name}</h3>
+                  <p>{destination.description}</p>
+                </div>
+              </button>
+            ))}
           </div>
-
         </section>
 
-
-        {/* =========================
-            WHY CHOOSE EASYSTAY
-        ========================= */}
-
+        {/* Why choose EasyStay */}
         <section className="features-section">
-
           <div className="section-heading centered">
-
-            <span className="section-label">
-              WHY EASYSTAY
-            </span>
-
-            <h2>
-              Everything you need for a great stay
-            </h2>
-
+            <span className="section-label">WHY EASYSTAY</span>
+            <h2>Everything you need for a great stay</h2>
             <p>
-              Simple booking, beautiful properties,
-              and an experience you can trust.
+              Simple booking, beautiful properties, and an
+              experience you can trust.
             </p>
-
           </div>
-
 
           <div className="features-grid">
-
             <div className="feature-card">
-
-              <div className="feature-icon">
-                🏡
-              </div>
-
-              <h3>
-                Verified Properties
-              </h3>
-
+              <div className="feature-icon">🏡</div>
+              <h3>Comfortable Properties</h3>
               <p>
-                Discover comfortable and trusted
-                places to stay.
+                Explore welcoming places for your next trip.
               </p>
-
             </div>
 
-
             <div className="feature-card">
-
-              <div className="feature-icon">
-                🔒
-              </div>
-
-              <h3>
-                Secure Booking
-              </h3>
-
+              <div className="feature-icon">🔒</div>
+              <h3>Secure Booking</h3>
               <p>
-                Enjoy a simple and secure booking
-                experience.
+                Enjoy a straightforward booking experience.
               </p>
-
             </div>
 
-
             <div className="feature-card">
-
-              <div className="feature-icon">
-                💰
-              </div>
-
-              <h3>
-                Great Value
-              </h3>
-
+              <div className="feature-icon">💰</div>
+              <h3>Great Value</h3>
               <p>
-                Find beautiful stays at competitive
-                prices.
+                Compare available stays and their prices.
               </p>
-
             </div>
 
-
             <div className="feature-card">
-
-              <div className="feature-icon">
-                📞
-              </div>
-
-              <h3>
-                Guest Support
-              </h3>
-
+              <div className="feature-icon">📞</div>
+              <h3>Guest Support</h3>
               <p>
-                We are here to make your stay
-                experience easier.
+                Find help when you need assistance.
               </p>
-
             </div>
-
           </div>
-
         </section>
 
-
-        {/* =========================
-            CUSTOMER REVIEWS
-        ========================= */}
-
+        {/* Guest reviews */}
         <section className="reviews-section">
-
           <div className="section-heading centered">
-
-            <span className="section-label">
-              GUEST STORIES
-            </span>
-
-            <h2>
-              What our guests say
-            </h2>
-
+            <span className="section-label">GUEST STORIES</span>
+            <h2>What our guests say</h2>
             <p>
-              A few words from the EasyStay community.
+              Discover what makes a stay memorable.
             </p>
-
           </div>
-
 
           <div className="reviews-grid">
-
             <div className="review-card">
-
-              <div className="review-stars">
-                ★★★★★
-              </div>
-
+              <div className="review-stars">★★★★★</div>
               <p>
-                “Amazing experience. The booking
-                process was very easy and the room
-                was beautiful.”
+                “The booking process was simple and the
+                property was comfortable.”
               </p>
-
               <div className="review-user">
-
-                <div className="review-avatar">
-                  H
-                </div>
-
+                <div className="review-avatar">H</div>
                 <div>
-                  <strong>
-                    Happy Customer
-                  </strong>
-
-                  <span>
-                    Verified Guest
-                  </span>
+                  <strong>EasyStay Guest</strong>
+                  <span>Guest review</span>
                 </div>
-
               </div>
-
             </div>
 
-
             <div className="review-card">
-
-              <div className="review-stars">
-                ★★★★★
-              </div>
-
+              <div className="review-stars">★★★★★</div>
               <p>
-                “Beautiful rooms and excellent
-                service. EasyStay made our trip
-                much more comfortable.”
+                “A convenient way to explore different places
+                to stay during a trip.”
               </p>
-
               <div className="review-user">
-
-                <div className="review-avatar">
-                  E
-                </div>
-
+                <div className="review-avatar">E</div>
                 <div>
-                  <strong>
-                    EasyStay Guest
-                  </strong>
-
-                  <span>
-                    Verified Guest
-                  </span>
+                  <strong>EasyStay Traveller</strong>
+                  <span>Guest review</span>
                 </div>
-
               </div>
-
             </div>
 
-
             <div className="review-card">
-
-              <div className="review-stars">
-                ★★★★☆
-              </div>
-
+              <div className="review-stars">★★★★☆</div>
               <p>
-                “Great value and a smooth booking
-                experience. I would definitely use
-                the platform again.”
+                “I liked being able to browse properties and
+                check the available details.”
               </p>
-
               <div className="review-user">
-
-                <div className="review-avatar">
-                  V
-                </div>
-
+                <div className="review-avatar">V</div>
                 <div>
-                  <strong>
-                    Verified Guest
-                  </strong>
-
-                  <span>
-                    EasyStay Member
-                  </span>
+                  <strong>EasyStay Member</strong>
+                  <span>Guest review</span>
                 </div>
-
               </div>
-
             </div>
-
           </div>
-
         </section>
 
-
-        {/* =========================
-            FINAL CTA
-        ========================= */}
-
+        {/* Final call to action */}
         <section className="cta-section">
-
           <div className="cta-content">
-
-            <span>
-              ✨ YOUR NEXT ADVENTURE STARTS HERE
-            </span>
-
-            <h2>
-              Ready to find your
-              perfect stay?
-            </h2>
-
+            <span>✨ YOUR NEXT ADVENTURE STARTS HERE</span>
+            <h2>Ready to find your perfect stay?</h2>
             <p>
-              Explore beautiful places and make
-              your next trip memorable with EasyStay.
+              Explore available properties and plan your next
+              getaway with EasyStay.
             </p>
-
             <button
-              onClick={() =>
-                window.scrollTo({
-                  top: 0,
-                  behavior: "smooth",
-                })
-              }
               type="button"
+              onClick={() =>
+                document
+                  .getElementById("available-stays")
+                  ?.scrollIntoView({ behavior: "smooth" })
+              }
             >
               Explore stays
             </button>
-
           </div>
-
         </section>
 
-
-        {/* =========================
-            FOOTER
-        ========================= */}
-
+        {/* Footer */}
         <footer className="home-footer">
-
           <div className="footer-brand">
-
-            <h2>
-              🏡 EasyStay
-            </h2>
-
-            <p>
-              Your trusted online room booking
-              platform.
-            </p>
-
+            <h2>🏡 EasyStay</h2>
+            <p>Your online room booking platform.</p>
           </div>
 
-
           <div className="footer-links">
-
             <div>
               <strong>Explore</strong>
-              <span>Stays</span>
-              <span>Destinations</span>
-              <span>Wishlist</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  document
+                    .getElementById("available-stays")
+                    ?.scrollIntoView({ behavior: "smooth" });
+                }}
+              >
+                Stays
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  document
+                    .querySelector(".destinations-section")
+                    ?.scrollIntoView({ behavior: "smooth" })
+                }
+              >
+                Destinations
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/wishlist")}
+              >
+                Wishlist
+              </button>
             </div>
 
             <div>
               <strong>EasyStay</strong>
-              <span>About</span>
-              <span>Contact</span>
-              <span>Support</span>
+              <button
+                type="button"
+                onClick={() => navigate("/contact")}
+              >
+                Contact
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/contact")}
+              >
+                Support
+              </button>
             </div>
 
             <div>
-              <strong>Connect</strong>
-              <span>Guest Reviews</span>
-              <span>Book a Stay</span>
-              <span>Travel with us</span>
+              <strong>Account</strong>
+              <button
+                type="button"
+                onClick={() => navigate("/")}
+              >
+                Login
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/register")}
+              >
+                Register
+              </button>
             </div>
-
           </div>
-
         </footer>
 
-
         <div className="footer-bottom">
-          © 2026 EasyStay. All rights reserved.
+          © {new Date().getFullYear()} EasyStay. All rights reserved.
         </div>
-
       </main>
     </>
   );
